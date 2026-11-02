@@ -285,6 +285,9 @@ function createFakeDatabase(options: {
           if (unset) {
             for (const key of Object.keys(unset)) delete updated[key]
           }
+          for (const key of Object.keys(document)) {
+            if (!(key in updated)) delete document[key]
+          }
           Object.assign(document, updated)
           return { matchedCount: 1 }
         },
@@ -404,6 +407,30 @@ test('repositories are lazy and participant results preserve display name', asyn
   assert.equal('_id' in participant, false)
   assert.deepEqual(await repositories.getParticipantByEmail(' AMELIE@EXAMPLE.COM '), participant)
   assert.deepEqual(await repositories.getParticipantById(participant.id), participant)
+})
+
+test('participants can omit email and remove a previously stored email', async () => {
+  const repositories = setup()
+  const first = await repositories.createParticipant({ name: 'Participant One' })
+  const second = await repositories.createParticipant({ name: 'Participant Two' })
+  assert.equal(first.email, undefined)
+  assert.equal(second.email, undefined)
+  assert.equal('email' in first, false)
+  assert.equal('email' in second, false)
+
+  const withEmail = await repositories.createParticipant({
+    name: 'Participant Three',
+    email: 'person@example.test',
+  })
+  const updated = await repositories.updateParticipant(withEmail.id, {
+    name: withEmail.name,
+    email: '',
+  })
+  assert.equal(updated.email, undefined)
+  assert.equal('email' in updated, false)
+  const stored = await repositories.getParticipantById(withEmail.id)
+  assert.equal(stored?.email, undefined)
+  assert.equal(stored ? 'email' in stored : false, false)
 })
 
 test('participants can only be deleted after related enrollments are removed', async () => {

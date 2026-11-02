@@ -16,9 +16,20 @@ import type {
 
 export * from './template-layout.ts'
 
+export const participantEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(320)
+  .email()
+
 export const participantInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  email: z.string().trim().toLowerCase().max(320).email(),
+  email: z.preprocess(
+    (value) =>
+      typeof value === 'string' && value.trim() === '' ? undefined : value,
+    participantEmailSchema.optional(),
+  ),
   displayNamePublicly: z.boolean().default(false),
 })
 
@@ -37,7 +48,7 @@ export interface ParticipantDocument
 export interface SerializedParticipant {
   id: string
   name: string
-  email: string
+  email?: string
   displayNamePublicly?: boolean
   createdAt: string
   updatedAt: string
@@ -214,7 +225,7 @@ export function serializeParticipant(
   return {
     id: document._id.toHexString(),
     name: document.name,
-    email: document.email,
+    ...(document.email ? { email: document.email } : {}),
     displayNamePublicly: document.displayNamePublicly === true,
     createdAt: document.createdAt.toISOString(),
     updatedAt: document.updatedAt.toISOString(),
@@ -292,7 +303,11 @@ export const MODEL_INDEXES = [
   {
     collection: 'participants',
     keys: { email: 1 },
-    options: { name: 'participants_email_unique', unique: true },
+    options: {
+      name: 'participants_email_unique',
+      unique: true,
+      sparse: true,
+    },
   },
   {
     collection: 'enrollments',

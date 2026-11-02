@@ -21,7 +21,7 @@ import {
   type CertificateReissueWorkflowDocument,
 } from '../src/lib/models.server.ts'
 
-test('participant schema preserves display name and normalizes unique email', () => {
+test('participant schema requires only a name and normalizes an optional email', () => {
   assert.deepEqual(
     participantInputSchema.parse({
       name: '  Amelie Ngu ',
@@ -40,6 +40,14 @@ test('participant schema preserves display name and normalizes unique email', ()
       displayNamePublicly: true,
     }).displayNamePublicly,
     true,
+  )
+  const withoutEmail = participantInputSchema.parse({ name: 'Amelie Ngu' })
+  assert.equal(withoutEmail.name, 'Amelie Ngu')
+  assert.equal(withoutEmail.email, undefined)
+  assert.equal(withoutEmail.displayNamePublicly, false)
+  assert.equal(
+    participantInputSchema.parse({ name: 'Amelie Ngu', email: '  ' }).email,
+    undefined,
   )
 })
 
@@ -536,6 +544,15 @@ test('reissue workflow serializer exposes only its public state', () => {
 test('indexes cover identities, enrollment uniqueness, active certificate and workflow recovery', () => {
   const names = MODEL_INDEXES.map((index) => index.options.name)
   assert.ok(names.includes('participants_email_unique'))
+  const participantEmailIndex = MODEL_INDEXES.find(
+    (index) => index.options.name === 'participants_email_unique',
+  )
+  assert.equal(
+    participantEmailIndex && 'sparse' in participantEmailIndex.options
+      ? participantEmailIndex.options.sparse
+      : false,
+    true,
+  )
   assert.ok(names.includes('enrollments_participant_course_unique'))
   assert.ok(names.includes('certificates_certificate_id_unique'))
   assert.ok(names.includes('certificates_verification_identifier_unique'))

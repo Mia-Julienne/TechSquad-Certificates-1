@@ -28,7 +28,10 @@ import {
   createEnrollmentDeleteHandler,
   createEnrollmentPatchHandler,
 } from '../src/routes/api/admin/enrollments/$id.ts'
-import { createParticipantsGetHandler } from '../src/routes/api/admin/participants/index.ts'
+import {
+  createParticipantPostHandler,
+  createParticipantsGetHandler,
+} from '../src/routes/api/admin/participants/index.ts'
 import { CertificateFileError } from '../src/lib/certificate-files.server.ts'
 import { createPublicCertificateSearchGetHandler } from '../src/routes/api/certificates/search.ts'
 import { createPublicParticipantNamesGetHandler } from '../src/routes/api/public/participant-names.ts'
@@ -154,6 +157,36 @@ function fakeFileStorage() {
 async function body(response: Response): Promise<Record<string, unknown>> {
   return response.json() as Promise<Record<string, unknown>>
 }
+
+test('participant creation accepts a name without an email address', async () => {
+  const mock = setup()
+  let receivedInput: unknown
+  mock.repositories.createParticipant = async (input) => {
+    receivedInput = input
+    return {
+      id: validId,
+      name: 'Participant',
+      createdAt: '2026-10-23T00:00:00.000Z',
+      updatedAt: '2026-10-23T00:00:00.000Z',
+    }
+  }
+  const response = await createParticipantPostHandler(mock.dependencies)(
+    mutationRequest('/api/admin/participants/', JSON.stringify({
+      name: ' Participant ',
+    })),
+  )
+  assert.equal(response.status, 201)
+  assert.deepEqual(await body(response), {
+    id: validId,
+    name: 'Participant',
+    createdAt: '2026-10-23T00:00:00.000Z',
+    updatedAt: '2026-10-23T00:00:00.000Z',
+  })
+  assert.deepEqual(receivedInput, {
+    name: 'Participant',
+    displayNamePublicly: false,
+  })
+})
 
 test('participant search validates bounded pagination and returns serialized shape without caching', async () => {
   const mock = setup()

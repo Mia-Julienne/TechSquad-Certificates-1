@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 type Participant = {
   id: string
   name: string
-  email: string
+  email?: string
   displayNamePublicly?: boolean
   createdAt: string
   updatedAt: string
@@ -611,7 +611,7 @@ function ParticipantsPanel() {
   function editParticipant(participant: Participant) {
     setSelected(participant)
     setName(participant.name)
-    setEmail(participant.email)
+    setEmail(participant.email ?? '')
     setDisplayNamePublicly(participant.displayNamePublicly === true)
     setModalError('')
     setModalOpen(true)
@@ -627,10 +627,10 @@ function ParticipantsPanel() {
   }
 
   return (
-    <Section number="01" id="participants" title="Participants" description="Search, add, and update participant identity details. Email addresses are normalized by the server." hideHeading>
+    <Section number="01" id="participants" title="Participants" description="Search, add, and update participant details. Email addresses are optional." hideHeading>
       <SearchToolbar
         title="Participants"
-        description="Search, add, and update participant identity details."
+        description="Search, add, and update participant details. Email is optional."
         actionLabel="Add participant"
         onAction={startNew}
         onSearch={(event) => { event.preventDefault(); void search(1, query, queryType) }}
@@ -659,7 +659,7 @@ function ParticipantsPanel() {
                 {items.map((participant) => (
                   <tr key={participant.id}>
                     <td data-label="Name">{participant.name}</td>
-                    <td data-label="Email">{participant.email}</td>
+                    <td data-label="Email">{participant.email ?? '—'}</td>
                     <td data-label="Record ID" className="mono">{participant.id}</td>
                     <td data-label="Created">{date(participant.createdAt)}</td>
                     <td data-label="Actions">
@@ -709,7 +709,7 @@ function ParticipantsPanel() {
       >
         <form className="stacked-form" onSubmit={saveParticipant}>
           <TextField label="Full name" value={name} onChange={setName} required maxLength={200} autoFocus />
-          <TextField label="Email address" type="email" value={email} onChange={setEmail} required maxLength={320} />
+          <TextField label="Email address (optional)" type="email" value={email} onChange={setEmail} maxLength={320} />
           <label className="consent-checkbox">
             <input
               type="checkbox"
@@ -1093,7 +1093,11 @@ function CertificatesPanel({
         )
         if (!active) return
         setParticipants([participant])
-        setParticipantQuery(`${participant.name} (${participant.email})`)
+        setParticipantQuery(
+          participant.email
+            ? `${participant.name} (${participant.email})`
+            : participant.name,
+        )
         setSelectedParticipantId(participant.id)
         setCompletedEnrollments([enrollment])
         setSelectedEnrollmentId(enrollment.id)
@@ -1381,7 +1385,7 @@ function CertificatesPanel({
                     <span>Select participant</span>
                     <select value={selectedParticipantId} onChange={(event) => void loadCompletedEnrollments(event.currentTarget.value)} disabled={selectionPending} required>
                       <option value="">Choose a participant</option>
-                      {participants.map((participant) => <option key={participant.id} value={participant.id}>{participant.name} — {participant.email}</option>)}
+                      {participants.map((participant) => <option key={participant.id} value={participant.id}>{participant.name}{participant.email ? ` — ${participant.email}` : ''}</option>)}
                     </select>
                   </label>
                 )}

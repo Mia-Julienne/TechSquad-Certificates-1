@@ -21,6 +21,7 @@ import {
   enrollmentDetailsInputSchema,
   enrollmentStatusSchema,
   objectIdSchema,
+  participantEmailSchema,
   participantInputSchema,
   serializeCertificate,
   serializeCertificateTemplate,
@@ -198,12 +199,19 @@ export function createRepositories(getDb: () => Promise<Db> = getDatabase) {
     return safely(async () => {
       const collection =
         (await getDb()).collection<ParticipantDocument>('participants')
-      if (await collection.findOne({ email: participant.email })) {
+      if (
+        participant.email &&
+        (await collection.findOne({ email: participant.email }))
+      ) {
         throw new RepositoryError('duplicate')
       }
       const now = new Date()
       const document: ParticipantDocument = {
-        ...participant,
+        name: participant.name,
+        ...(participant.email ? { email: participant.email } : {}),
+        ...(participant.displayNamePublicly === undefined
+          ? {}
+          : { displayNamePublicly: participant.displayNamePublicly }),
         _id: new ObjectId(),
         createdAt: now,
         updatedAt: now,
@@ -229,7 +237,7 @@ export function createRepositories(getDb: () => Promise<Db> = getDatabase) {
     email: unknown,
   ): Promise<SerializedParticipant | null> {
     const normalizedEmail = parseInput(
-      participantInputSchema.shape.email,
+      participantEmailSchema,
       email,
     )
     return safely(async () => {
@@ -249,9 +257,15 @@ export function createRepositories(getDb: () => Promise<Db> = getDatabase) {
     return safely(async () => {
       const collection =
         (await getDb()).collection<ParticipantDocument>('participants')
+      const { email, ...participantDetails } = participant
+      const update: UpdateFilter<ParticipantDocument> = {
+        $set: { ...participantDetails, updatedAt: new Date() },
+        ...(!email ? { $unset: { email: '' } } : {}),
+      }
+      if (email) update.$set = { ...update.$set, email }
       const result = await collection.updateOne(
         { _id: participantId },
-        { $set: { ...participant, updatedAt: new Date() } },
+        update,
       )
       if (!result.matchedCount) throw new RepositoryError('not_found')
       const updated = await collection.findOne({ _id: participantId })
